@@ -4,9 +4,11 @@ const params = new URLSearchParams(location.search);
 const heading = document.querySelector('#heading');
 const description = document.querySelector('#description');
 const welcomeImage = document.querySelector('#welcome-image');
+const playerIntro = document.querySelector('#player-intro');
 const game = document.querySelector('#game');
 const scoreValue = document.querySelector('#score-value');
 const tokenFromUrl = params.get('player');
+const openedPersonalLink = Boolean(tokenFromUrl) && params.get('entry') !== 'pin';
 let storageUnavailable = false;
 function readStorage(key) { try { return localStorage.getItem(key); } catch { storageUnavailable = true; return null; } }
 function writeStorage(key, value) { try { localStorage.setItem(key, value); if (localStorage.getItem(key) !== value) storageUnavailable = true; } catch { storageUnavailable = true; } }
@@ -46,15 +48,31 @@ async function getCompletedProgress() {
   return null;
 }
 async function activatePlayer() { const player = await rpc('activate_player', { p_qr_token: playerToken, p_device_id: deviceId }); if (tokenFromUrl) writeStorage('vanocni-player-token', tokenFromUrl); return player; }
-async function showWelcomeImage() {
+async function showWelcomeImage(nickname) {
+  const controller = new AbortController();
+  const loadTimeout = setTimeout(() => controller.abort(), 4500);
   try {
-    const image = await rpc('get_player_welcome_image', { p_qr_token: playerToken, p_device_id: deviceId });
-    if (!image) return;
-    welcomeImage.src = `data:image/jpeg;base64,${image}`;
-    await welcomeImage.decode();
-    welcomeImage.hidden = false;
+    const { data: intro, error } = await db.rpc('get_player_welcome_intro', {
+      p_qr_token: playerToken,
+      p_device_id: deviceId,
+    }).abortSignal(controller.signal);
+    if (error || !intro?.image || !['image/gif', 'image/jpeg'].includes(intro.media_type)) return;
+    const image = openedPersonalLink ? playerIntro.querySelector('img') : welcomeImage;
+    image.src = `data:${intro.media_type};base64,${intro.image}`;
+    await image.decode();
+    if (!openedPersonalLink) {
+      image.hidden = false;
+      return;
+    }
+
+    playerIntro.querySelector('h2').textContent = intro.character_name || nickname;
+    playerIntro.addEventListener('close', () => image.removeAttribute('src'), { once: true });
+    playerIntro.showModal();
+    setTimeout(() => playerIntro.close(), 3000);
   } catch {
-    // The game can continue if the optional image is unavailable.
+    // Pokud uvítací obrázek není dostupný, hra pokračuje i bez něj.
+  } finally {
+    clearTimeout(loadTimeout);
   }
 }
 function showPlayerLogin(message = '') {
@@ -110,8 +128,13 @@ function showPlayerLogin(message = '') {
           p_code: code,
           p_device_id: deviceId,
         });
-        if (result?.qr_token) location.replace(parseQuizQr(result.qr_token, 'player'));
-        else status.textContent = result?.message || 'Přihlášení se nepodařilo.';
+        if (result?.qr_token) {
+          const target = new URL(parseQuizQr(result.qr_token, 'player'));
+          target.searchParams.set('entry', 'pin');
+          location.replace(target.href);
+        } else {
+          status.textContent = result?.message || 'Přihlášení se nepodařilo.';
+        }
       } catch (error) {
         status.textContent = error.message || 'Přihlášení se nepodařilo. Zkus to znovu.';
       } finally {
@@ -141,7 +164,8 @@ async function boot() {
     showPlayerLogin(error.message || 'Přihlášení se nepodařilo. Zkus zadat svůj hráčský kód znovu.');
     return;
   }
-  if (!station || tokenFromUrl) void showWelcomeImage();
+  if (openedPersonalLink) await showWelcomeImage(player[0].nickname);
+  else if (!station || tokenFromUrl) void showWelcomeImage(player[0].nickname);
   await loadScore();
   description.textContent = `Hraje ${player[0].nickname}.`;
   const progress = await loadProgress();

@@ -91,16 +91,21 @@ async function createPlayer(event) {
   }
 }
 async function deletePlayer(id, nickname) { if (!confirm(`Opravdu chcete smazat hráče „${nickname}“ včetně jeho odpovědí?`)) return; try { await rpc('admin_delete_participant', { p_participant_id: id }); await loadPlayers(); } catch (error) { alert(error.message); } }
-function playerImageForm(id, hasImage) {
+function playerImageForm(id, nickname, intro) {
+  const hasImage = Boolean(intro);
   return `<details class="player-image">
     <summary>Uvítací obrázek<span class="muted" data-image-saved ${hasImage ? '' : 'hidden'}> · uložen</span></summary>
     <form data-player-image="${id}">
-      <label>Vybrat obrázek
-        <input type="file" name="image" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" required>
+      <label>Jméno postavy
+        <input type="text" name="character-name" maxlength="80" placeholder="${escapeAttribute(nickname)}"
+          value="${escapeAttribute(intro?.character_name ?? '')}">
       </label>
-      <small class="muted">JPG, PNG nebo WebP, nejvýše 12 MB.</small>
+      <label>Vybrat obrázek
+        <input type="file" name="image" accept="image/gif,image/jpeg,image/png,image/webp,.gif,.jpg,.jpeg,.png,.webp" ${hasImage ? '' : 'required'}>
+      </label>
+      <small class="muted">GIF do 4 MB. JPG, PNG nebo WebP do 12 MB.</small>
       <div class="player-actions">
-        <button type="submit">Uložit obrázek</button>
+        <button type="submit">Uložit uvítání</button>
         <button type="button" class="delete" data-remove-image ${hasImage ? '' : 'hidden'}>Odebrat obrázek</button>
       </div>
       <p class="image-status" role="status"></p>
@@ -108,16 +113,28 @@ function playerImageForm(id, hasImage) {
   </details>`;
 }
 async function preparePlayerImage(file) {
-  const fileTypes = ['image/jpeg', 'image/png', 'image/webp'];
+  const isGif = file?.type === 'image/gif' || (file && !file.type && /\.gif$/i.test(file.name));
+  const fileTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
   if (!file || (file.type && !fileTypes.includes(file.type))) {
-    throw new Error('Vyberte obrázek JPG, PNG nebo WebP.');
+    throw new Error('Vyberte obrázek GIF, JPG, PNG nebo WebP.');
   }
+  if (isGif && file.size > 4 * 1024 * 1024) throw new Error('GIF smí mít nejvýše 4 MB.');
   if (file.size > 12 * 1024 * 1024) throw new Error('Obrázek smí mít nejvýše 12 MB.');
   const source = URL.createObjectURL(file);
   try {
     const image = new Image();
     image.src = source;
     await image.decode();
+
+    if (isGif) {
+      const encoded = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(',')[1]);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+      return { encoded, mediaType: 'image/gif' };
+    }
 
     const scale = Math.min(1, 1200 / Math.max(image.naturalWidth, image.naturalHeight));
     const canvas = document.createElement('canvas');
@@ -129,13 +146,14 @@ async function preparePlayerImage(file) {
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     const encoded = canvas.toDataURL('image/jpeg', 0.84).split(',')[1];
     if (!encoded || encoded.length > 1398104) throw new Error('Výsledný obrázek je příliš velký.');
-    return encoded;
+    return { encoded, mediaType: 'image/jpeg' };
   } finally {
     URL.revokeObjectURL(source);
   }
 }
 async function savePlayerImage(form, remove) {
   const input = form.elements.namedItem('image');
+  const nameInput = form.elements.namedItem('character-name');
   const save = form.querySelector('[type="submit"]');
   const removeButton = form.querySelector('[data-remove-image]');
   const savedIndicator = form.closest('.player-image').querySelector('[data-image-saved]');
@@ -143,24 +161,34 @@ async function savePlayerImage(form, remove) {
   if (save.disabled) return;
 
   const file = input.files[0];
-  input.disabled = save.disabled = removeButton.disabled = true;
+  const characterName = nameInput.value.trim();
+  input.disabled = nameInput.disabled = save.disabled = removeButton.disabled = true;
   status.className = 'image-status muted';
-  status.textContent = remove ? 'Odebírám obrázek…' : 'Ukládám obrázek…';
+  status.textContent = remove ? 'Odebírám obrázek…' : 'Ukládám uvítání…';
   try {
-    const image = remove ? null : await preparePlayerImage(file);
-    await rpc('admin_set_player_image', {
-      p_participant_id: form.dataset.playerImage,
-      p_image_base64: image,
-    });
+    const participantId = form.dataset.playerImage;
+    if (remove) {
+      await rpc('admin_set_player_image', { p_participant_id: participantId, p_image_base64: null });
+    } else {
+      const image = file ? await preparePlayerImage(file) : null;
+      await rpc('admin_save_player_intro', {
+        p_participant_id: participantId,
+        p_image_base64: image?.encoded ?? null,
+        p_media_type: image?.mediaType ?? null,
+        p_character_name: characterName,
+      });
+    }
+    nameInput.defaultValue = remove ? '' : characterName;
     form.reset();
+    input.required = remove;
     savedIndicator.hidden = removeButton.hidden = remove;
     status.className = 'image-status success';
-    status.textContent = remove ? 'Obrázek byl odebrán.' : 'Obrázek je uložený.';
+    status.textContent = remove ? 'Obrázek byl odebrán.' : 'Uvítání je uložené.';
   } catch (error) {
     status.className = 'image-status error';
     status.textContent = error instanceof DOMException ? 'Obrázek se nepodařilo načíst. Vyberte jiný soubor.' : error.message;
   } finally {
-    input.disabled = save.disabled = removeButton.disabled = false;
+    input.disabled = nameInput.disabled = save.disabled = removeButton.disabled = false;
   }
 }
 async function loadPlayers() {
@@ -169,10 +197,10 @@ async function loadPlayers() {
     const [players, codes, imagePlayers] = await Promise.all([
       rpc('admin_list_participants'),
       rpc('admin_list_player_codes').catch(() => null),
-      rpc('admin_list_player_images').catch(() => null),
+      rpc('admin_list_player_intros').catch(() => null),
     ]);
     const codesByPlayer = new Map((codes ?? []).map(player => [player.id, player.login_code]));
-    const playersWithImage = new Set((imagePlayers ?? []).map(player => player.participant_id));
+    const playerIntros = new Map((imagePlayers ?? []).map(intro => [intro.participant_id, intro]));
     const leaderboard = [...players].sort((a, b) => b.points - a.points || b.answered - a.answered || a.nickname.localeCompare(b.nickname, 'cs'));
     const cards = players.map(player => {
       const url = playerUrl(player.qr_token);
@@ -194,7 +222,7 @@ async function loadPlayers() {
           ${playerQrButton(url, player.nickname)}
           <button class="delete" data-delete-id="${player.id}" data-delete-nickname="${escapeAttribute(player.nickname)}">Smazat</button>
         </div>
-        ${playerImageForm(player.id, playersWithImage.has(player.id))}
+        ${playerImageForm(player.id, player.nickname, playerIntros.get(player.id))}
       </article>`;
     }).join('');
     const codeError = codes === null ? '<p class="error">Číselné kódy se nepodařilo načíst.</p>' : '';

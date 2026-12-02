@@ -34,6 +34,10 @@ form { display:grid; gap:1rem; max-width:32rem; }
 .player-image input { font:inherit; }
 .image-status { margin:0; font-size:.85rem; }
 .welcome-image { width:auto; height:auto; max-width:100%; max-height:60svh; border-radius:1rem; }
+.player-intro { width:min(calc(100% - 2rem),32rem); padding:clamp(1rem,4vw,2rem); text-align:center; color:var(--ink); background:var(--cream); border:1px solid var(--line); border-radius:1.25rem; }
+.player-intro::backdrop { background:#002c3df2; }
+.player-intro img { display:block; width:auto; height:auto; max-width:100%; max-height:65svh; margin:auto; border-radius:.75rem; }
+.player-intro h2 { margin:.75rem 0 0; font-family:Georgia,serif; font-size:clamp(1.6rem,6vw,2.4rem); line-height:1.1; overflow-wrap:anywhere; }
 .station-section { margin:1.5rem 0 2rem; }
 .station-section h2 { color:var(--evergreen); margin:0 0 .8rem; }
 .station-links { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.75rem; }
