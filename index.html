@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#002c3d" />
     <title>Vánoční kvíz</title>
-    <link rel="stylesheet" href="styles.css?v=20261109-station-background" />
+    <link rel="stylesheet" href="styles.css?v=20261202-player-images" />
   </head>
   <body class="quiz-page">
     <aside class="score-counter" aria-live="polite" aria-label="Aktuální počet bodů">
@@ -16,10 +16,11 @@
       <p class="eyebrow">Vánoční kvíz</p>
       <h1 id="heading">Načítám kvíz…</h1>
       <p class="lead" id="description">Chvilku strpení.</p>
+      <img class="welcome-image" id="welcome-image" alt="Tvůj uvítací obrázek" hidden>
       <section id="game" class="card" aria-live="polite"></section>
     </main>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js"></script>
-    <script src="quiz.js?v=20261109-player-pin"></script>
+    <script src="quiz.js?v=20261202-player-images"></script>
   </body>
 </html>

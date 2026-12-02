@@ -3,6 +3,7 @@ const db = window.supabase.createClient(supabaseUrl, supabaseKey);
 const params = new URLSearchParams(location.search);
 const heading = document.querySelector('#heading');
 const description = document.querySelector('#description');
+const welcomeImage = document.querySelector('#welcome-image');
 const game = document.querySelector('#game');
 const scoreValue = document.querySelector('#score-value');
 const tokenFromUrl = params.get('player');
@@ -45,6 +46,17 @@ async function getCompletedProgress() {
   return null;
 }
 async function activatePlayer() { const player = await rpc('activate_player', { p_qr_token: playerToken, p_device_id: deviceId }); if (tokenFromUrl) writeStorage('vanocni-player-token', tokenFromUrl); return player; }
+async function showWelcomeImage() {
+  try {
+    const image = await rpc('get_player_welcome_image', { p_qr_token: playerToken, p_device_id: deviceId });
+    if (!image) return;
+    welcomeImage.src = `data:image/jpeg;base64,${image}`;
+    await welcomeImage.decode();
+    welcomeImage.hidden = false;
+  } catch {
+    // The game can continue if the optional image is unavailable.
+  }
+}
 function showPlayerLogin(message = '') {
   scoreValue.closest('.score-counter').hidden = true;
   heading.textContent = 'Zadej hráčský kód';
@@ -129,6 +141,7 @@ async function boot() {
     showPlayerLogin(error.message || 'Přihlášení se nepodařilo. Zkus zadat svůj hráčský kód znovu.');
     return;
   }
+  if (!station || tokenFromUrl) void showWelcomeImage();
   await loadScore();
   description.textContent = `Hraje ${player[0].nickname}.`;
   const progress = await loadProgress();
