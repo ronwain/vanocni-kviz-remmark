@@ -68,7 +68,7 @@ async function showWelcomeImage(nickname) {
     playerIntro.querySelector('h2').textContent = intro.character_name || nickname;
     playerIntro.addEventListener('close', () => image.removeAttribute('src'), { once: true });
     playerIntro.showModal();
-    setTimeout(() => playerIntro.close(), 3000);
+    setTimeout(() => playerIntro.close(), 6000);
   } catch {
     // Pokud uvítací obrázek není dostupný, hra pokračuje i bez něj.
   } finally {
