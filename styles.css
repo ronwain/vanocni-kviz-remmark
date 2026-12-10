@@ -103,3 +103,23 @@ form { display:grid; gap:1rem; max-width:32rem; }
     background:rgba(255,255,255,.97);
   }
 }
+
+/* Portrait leaderboard display (including 1080 x 1920). */
+@media (orientation:portrait) and (min-width:760px) {
+  .results-page {
+    background:var(--evergreen);
+    background-image:url("leaderboard-winter-portrait.webp"),url("leaderboard-winter.webp");
+    background-position:center bottom,center bottom;
+    background-size:cover,100% auto;
+    background-repeat:no-repeat;
+    background-attachment:fixed;
+  }
+  .results-page .eyebrow { color:var(--gold); }
+  .results-page #dashboard { background:rgba(255,255,255,.97); }
+  .results-page #dashboard-status {
+    width:fit-content;
+    padding:.35rem .65rem;
+    border-radius:.55rem;
+    background:rgba(255,255,255,.97);
+  }
+}
