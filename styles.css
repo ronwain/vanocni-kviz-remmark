@@ -108,7 +108,7 @@ form { display:grid; gap:1rem; max-width:32rem; }
 @media (orientation:portrait) and (min-width:760px) {
   .results-page {
     background:var(--evergreen);
-    background-image:url("leaderboard-winter-portrait.webp");
+    background-image:url("zasnezena.png");
     background-position:center bottom;
     background-size:cover;
     background-repeat:no-repeat;
