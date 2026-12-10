@@ -1,5 +1,5 @@
-const { supabaseUrl, supabaseKey, adminEmail } = window.QUIZ_CONFIG;
-const db = window.supabase.createClient(supabaseUrl, supabaseKey);
+const { supabaseUrl, supabaseKey } = window.QUIZ_CONFIG;
+const db = window.supabase.createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
 const root = document.querySelector('#dashboard');
 const status = document.querySelector('#dashboard-status');
 const refreshInterval = 10_000;
@@ -20,7 +20,7 @@ function renderBoard() {
   screenIndex = Math.min(screenIndex, Math.max(0, screenCount - 1));
   const start = screenIndex * rowsPerScreen;
   const screenPlayers = leaderboard.slice(start, start + rowsPerScreen);
-  const boardMarkup = `<div class="stats"><article><strong>${leaderboard.length}</strong><span>hráčů</span></article></div><h2>Aktuální pořadí${screenCount ? ` · Strana ${screenIndex + 1} z ${screenCount}` : ''}</h2><p class="muted">— = stanoviště zatím není dokončené · 0 b. = dokončené bez bodů</p>${leaderboard.length ? `<div class="leaderboard-wrap"><table class="leaderboard-table"><thead><tr><th>#</th><th>Soutěžící</th><th>Stan. 1</th><th>Stan. 2</th><th>Stan. 3</th><th>Stan. 4</th><th>Celkem</th></tr></thead><tbody>${screenPlayers.map((player, index) => `<tr><td class="rank">${start + index + 1}.</td><th scope="row">${escapeHtml(player.nickname)}</th><td>${stationScore(player.station_1_points)}</td><td>${stationScore(player.station_2_points)}</td><td>${stationScore(player.station_3_points)}</td><td>${player.station_4_guess == null ? stationScore(player.station_4_points) : `${Number(player.station_4_guess)} min`}</td><td><strong>${player.points} b.</strong></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Zatím žádní hráči.</p>' }`;
+  const boardMarkup = `<div class="stats"><article><strong>${leaderboard.length}</strong><span>hráčů</span></article></div><h2>Aktuální pořadí${screenCount ? ` · Strana ${screenIndex + 1} z ${screenCount}` : ''}</h2><p class="muted">— = stanoviště zatím není dokončené · 0 b. = dokončené bez bodů</p>${leaderboard.length ? `<div class="leaderboard-wrap"><table class="leaderboard-table"><thead><tr><th>#</th><th>Soutěžící</th><th>Stan. 1</th><th>Stan. 2</th><th>Stan. 3</th><th>Stan. 4</th><th>Celkem</th></tr></thead><tbody>${screenPlayers.map((player, index) => `<tr><td class="rank">${start + index + 1}.</td><th scope="row">${escapeHtml(player.nickname)}</th><td>${stationScore(player.station_1_points)}</td><td>${stationScore(player.station_2_points)}</td><td>${stationScore(player.station_3_points)}</td><td>${player.station_4_guess == null ? stationScore(player.station_4_points) : `${Number(player.station_4_guess)} min`}</td><td><strong>${Number(player.points)} b.</strong></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Zatím žádní hráči.</p>' }`;
   if (boardMarkup !== lastMarkup) {
     root.innerHTML = boardMarkup;
     lastMarkup = boardMarkup;
@@ -54,16 +54,9 @@ async function loadDashboard() {
   loading = true;
   let timeout;
   try {
-    const { data: { session }, error: sessionError } = await db.auth.getSession();
-    if (sessionError) throw sessionError;
-    if (!session || session.user.email?.toLowerCase() !== adminEmail) {
-      location.href = 'admin.html';
-      return;
-    }
-
     const controller = new AbortController();
     timeout = setTimeout(() => controller.abort(), requestTimeout);
-    const { data: players, error } = await db.rpc('admin_list_participants').abortSignal(controller.signal);
+    const { data: players, error } = await db.rpc('public_leaderboard').abortSignal(controller.signal);
     if (error) throw error;
     leaderboard = [...players].sort((a, b) => b.points - a.points || b.answered - a.answered || a.nickname.localeCompare(b.nickname, 'cs'));
     lastUpdatedAt = clock.format(new Date());
@@ -80,10 +73,6 @@ async function loadDashboard() {
     loading = false;
   }
 }
-db.auth.onAuthStateChange(event => {
-  if (event === 'SIGNED_OUT') location.href = 'admin.html';
-  else if (event !== 'INITIAL_SESSION') setTimeout(loadDashboard, 0);
-});
 setInterval(loadDashboard, refreshInterval);
 setInterval(() => {
   if (!leaderboard || leaderboard.length <= rowsPerScreen) return;
