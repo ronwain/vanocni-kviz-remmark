@@ -108,9 +108,9 @@ form { display:grid; gap:1rem; max-width:32rem; }
 @media (orientation:portrait) and (min-width:760px) {
   .results-page {
     background:var(--evergreen);
-    background-image:url("leaderboard-winter-portrait.webp"),url("leaderboard-winter.webp");
-    background-position:center bottom,center bottom;
-    background-size:cover,100% auto;
+    background-image:url("leaderboard-winter-portrait.webp");
+    background-position:center bottom;
+    background-size:cover;
     background-repeat:no-repeat;
     background-attachment:fixed;
   }
